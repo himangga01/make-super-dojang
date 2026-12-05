@@ -13,7 +13,7 @@ export function fontsCssUrl() {
   };
   for (const [family, f] of Object.entries(SIGNATURE_FONTS)) add(family, f.weight);
   for (const list of Object.values(STAMP_FONTS)) for (const f of list) add(f.family, f.weight);
-  // 특정 모양만 쓰는 글꼴 (인감체 가운데 본명조 500 은 기존 본명조 900 과 한 항목으로 묶인다)
+  // 특정 모양만 쓰는 글꼴 (직인 가운데 본명조 700 은 기존 본명조 900 과 한 항목으로 묶인다)
   for (const f of EXTRA_FONTS) add(f.family, f.weight);
 
   const families = [...weights].map(([family, ws]) => {

@@ -258,7 +258,7 @@ for (const id of ['#stamp-font', '#stamp-in', '#stamp-date-label']) $(id).addEve
 // 둘레글자 도장 가운데 글자 선택지 (목록은 stamp-gen.js 한 곳에서 관리)
 $('#stamp-seal-center').innerHTML = SEAL_CENTERS.map((c) => `<option value="${c.id}">${c.label}</option>`).join('');
 // 가운데 글자 선택지를 쓰는 모양(usesSealCenter): 한자(代表理事·印)를 고른 글꼴과 상관없이
-// 모양이 정한 가운데 글꼴(sealCenterFont: 기본 본명조 900, 인감체 직인은 본명조 500)로 그린다
+// 모양이 정한 가운데 글꼴(sealCenterFont: 기본 본명조 900, 인감체·인장체 직인은 본명조 700)로 그린다
 const SHAPE_BY_ID = new Map(STAMP_SHAPES.map((sh) => [sh.id, sh]));
 for (const id of ['#stamp-order', '#stamp-texture', '#stamp-bleed', '#stamp-date', '#stamp-seal-center']) $(id).addEventListener('change', () => rerenderCards('stamp'));
 $('#stamp-date').value = isoDate(new Date());

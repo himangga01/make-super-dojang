@@ -151,7 +151,7 @@ function stampSpecs(o) {
   });
   // 사이트(app.js stampSpecs)와 같은 글자를 미리 받는다: 둘레글자 '인', 가운뎃점, 업무용 도장 기본 문구, 직인 가운데 한자
   const text = `${list.join('')}${name}${name.toUpperCase()}인★·0123456789.${dateLabel || '확인결재접수APPROVEDRECEIVEDCHECKED'}${SEAL_CENTER_TEXT}`;
-  // 가운데 한자는 모양마다 정한 본명조(기본 900, 인감체 직인 500)로 그린다
+  // 가운데 한자는 모양마다 정한 본명조(기본 900, 인감체·인장체 직인 700)로 그린다
   const extraFonts = lang === 'ko' ? sealCenterFonts(shapes) : [];
   return { name, lang, specs, text, extraFonts };
 }

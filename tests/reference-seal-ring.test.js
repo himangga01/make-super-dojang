@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // stamp-gen.js 를 먼저 읽어야 한다 (확장 모듈과 서로 가져온다)
 import { STAMP_SHAPES, STAMP_CATEGORIES } from '../js/stamp-gen.js';
-import { RING_EXTRA_SHAPES, RING_EXTRA_DRAW, SEAL_RING, sealRingSlots, ringCellMaxW } from '../js/stamp-ring-extra.js';
+import { RING_EXTRA_SHAPES, RING_EXTRA_DRAW, SEAL_RING, SEAL_RING_LAST, sealRingSlots, ringCellMaxW } from '../js/stamp-ring-extra.js';
 import { SEAL_EXTRA_SHAPES, SEAL_EXTRA_DRAW, ROUND_SEAL, roundGlyphInfo } from '../js/stamp-seal-extra.js';
 import { sealGlyph } from '../js/core/seal-glyph.js';
 
@@ -453,7 +453,8 @@ test('둥근 인장체 6종: 글자와 테 안쪽 사이 흰 틈이 글자 획 �
   }
 });
 
-test('인장체 직인 6종: 둘레 글자와 바깥 테 · 가운데 원 사이 흰 틈이 글자 획 두 배 넘게', () => {
+// 참고 직인(11자)은 둘레 글자가 띠를 꽉 채워 가운데 원과는 획 하나 남짓만 띄운다. 바깥 테 쪽은 두 획 넘게 그대로
+test('인장체 직인 6종: 둘레 글자와 바깥 테 사이 흰 틈은 글자 획 두 배, 가운데 원 사이는 한 배 넘게', () => {
   for (const id of RING_IDS) {
     for (const [lang, name] of GAP_NAMES) {
       for (const mult of [1, 2.5]) {
@@ -472,10 +473,45 @@ test('인장체 직인 6종: 둘레 글자와 바깥 테 · 가운데 원 사이
             const outer = (hi - (Math.max(...d) + m.lw / 2)) / m.lw;
             const inside = (Math.min(...d) - m.lw / 2 - lo) / m.lw;
             assert.ok(outer >= 2, `${label}: 바깥 테와 ${outer.toFixed(2)} 획`);
-            assert.ok(inside >= 2, `${label}: 가운데 원과 ${inside.toFixed(2)} 획`);
+            assert.ok(inside >= 1, `${label}: 가운데 원과 ${inside.toFixed(2)} 획`);
           }
         }
       }
     }
   }
+});
+
+// ───────────── 꽉 찬 둘레 글자 (참고 직인 11자 화면) ─────────────
+// 참고는 글자 칸이 둘레를 거의 다 쓰고(글자 폭 약 26°, 사이 3~4°, 폭/높이 약 1.16), 띠 높이를 꽉 채운다.
+// 같은 크기(지름 77px)로 줄여 잰 띠 잉크는 참고 0.28~0.30, 예전 0.18~0.21, 지금 0.27~0.28 (DESIGN 28절)
+
+test('인장체 직인 6종: 11자 이름도 글자 칸이 둘레와 띠를 꽉 채운다 (칸 폭 ≥ 높이, 칸 높이 ≥ 띠의 0.7, 획 ≥ 0.014S)', () => {
+  for (const id of RING_IDS) {
+    for (const name of ['주식회사하이드로오피스', '회사이름', '홍길동']) {
+      render(id, 'ko', name);
+      const L = SEAL_RING_LAST;
+      const label = `${id} ${name}: 칸 ${(L.cellW / L.S).toFixed(3)}×${(L.cellH / L.S).toFixed(3)}S 띠 ${(L.band / L.S).toFixed(3)}S 획 ${(L.sw / L.S).toFixed(4)}S`;
+      assert.ok(L.cellW >= L.cellH * 0.97, label);
+      assert.ok(L.cellH >= L.band * 0.7, label);
+      assert.ok(L.sw >= L.S * 0.014 && L.sw <= L.S * SEAL_RING.swMax + 1e-9, label);
+      // 11자: 이웃 칸과의 틈이 글자 획 1.2 배 안쪽 (참고 3~4°)
+      if (Array.from(name).length === 11) {
+        const { step } = sealRingSlots(11);
+        const free = 2 * (L.mid - L.cellH / 2) * Math.tan(step / 2) - L.cellW;
+        assert.ok(free <= L.sw * 1.2 + 1e-6, `${label}: 칸 사이 ${(free / L.sw).toFixed(2)} 획`);
+      }
+    }
+  }
+});
+
+test('인장체 직인: 둘레 글자만 꽉 찬 접기(SEAL_RING.fill)를 덮어쓰고, 사각·원 인장체 단계 값은 그대로', () => {
+  assert.deepEqual(Object.keys(SEAL_RING.fill), Object.keys(ROUND_SEAL.levels));
+  for (const [level, over] of Object.entries(SEAL_RING.fill)) {
+    assert.equal(over.style, 'folded', level);
+    assert.equal(ROUND_SEAL.levels[level].style, 'plain', `${level}: 사각·원 인장체는 plain`);
+  }
+  // over 를 주지 않으면 예전과 같은 획
+  const a = roundGlyphInfo('회', 'plain', 1, 10, 10);
+  const b = roundGlyphInfo('회', 'plain', 1, 10, 10, null);
+  assert.deepEqual(a, b);
 });

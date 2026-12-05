@@ -81,8 +81,11 @@ export const STAMP_FONTS = {
  * 인감체 글자: 참고한 유료 인감 글꼴과 가장 비슷한 무료 글꼴 (작고 둥근 ㅇ, 칸 높이를 다 쓰는 ㅣ, 끝이 둥근 손글씨 획)
  */
 export const INGAM_FONT = { family: 'Hi Melody', weight: 400, label: '하이멜로디', stem: 0.0625 };
-/** 인감체 직인 가운데 한자(代表理事·印). 한자가 든 무료 웹 글꼴은 본명조뿐이라, 기본 직인(900)보다 가는 굵기를 쓴다 */
-export const INGAM_CENTER_FONT = { family: 'Noto Serif KR', weight: 500, label: '본명조 보통' };
+/**
+ * 참고 직인 8종(인감체 직인 2 · 인장체 직인 6)의 가운데 한자(代表理事·印). 한자가 든 무료 웹 글꼴은 본명조뿐이라,
+ * 기본 직인(900)보다 가는 700 을 쓴다 (참고 직인을 같은 크기로 줄여 잰 가운데 잉크에 맞춘 굵기)
+ */
+export const INGAM_CENTER_FONT = { family: 'Noto Serif KR', weight: 700, label: '본명조 700' };
 export const EXTRA_FONTS = [INGAM_FONT, INGAM_CENTER_FONT];
 
 export function signatureFont(family) {

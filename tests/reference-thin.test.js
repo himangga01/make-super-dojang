@@ -55,7 +55,7 @@ test('인감체 4종: id·이름표·분류·글꼴·그리기 함수', () => {
 test('글꼴: 인감체 글꼴과 가운데 한자 글꼴 (특정 모양 전용 목록)', () => {
   assert.deepEqual(EXTRA_FONTS, [INGAM_FONT, INGAM_CENTER_FONT]);
   for (const f of EXTRA_FONTS) assert.ok(f.family && f.weight && f.label, JSON.stringify(f));
-  assert.deepEqual([INGAM_CENTER_FONT.family, INGAM_CENTER_FONT.weight], ['Noto Serif KR', 500]);
+  assert.deepEqual([INGAM_CENTER_FONT.family, INGAM_CENTER_FONT.weight], ['Noto Serif KR', 700]);
   assert.ok(INGAM_CENTER_FONT.weight < SEAL_CENTER_FONT.weight, '기본 직인보다 가는 한자');
   assert.ok(INGAM_FONT.stem > 0.02 && INGAM_FONT.stem < 0.12, '획 굵기(글꼴 크기 대비)');
   // 인감체 글꼴은 글꼴 선택 목록에 없다 (선택과 상관없이 모양이 쓴다)
@@ -77,11 +77,12 @@ test('stampFont: 모양이 정한 글꼴이 글꼴 선택보다 먼저, 그 밖�
   }
 });
 
-test('가운데 한자 글꼴: 기존 직인은 본명조 900, 인감체 직인은 500. 미리 받을 글꼴은 굵기마다 한 번', () => {
+test('가운데 한자 글꼴: 기존 직인은 본명조 900, 참고 직인 8종(인감체·인장체)은 700. 미리 받을 글꼴은 굵기마다 한 번', () => {
   assert.ok(usesSealCenter(byId('ring')) && usesSealCenter(byId('ring-star')) && !usesSealCenter(byId('ring-square')) && !usesSealCenter(null));
   assert.equal(sealCenterFont(byId('ring')), SEAL_CENTER_FONT);
   assert.equal(sealCenterFont(byId('ring-scallop')), SEAL_CENTER_FONT);
   assert.equal(sealCenterFont(byId('ring-thin-dot')), INGAM_CENTER_FONT);
+  for (const id of ['ring-seal-dot', 'ring-seal-star', 'ring-fold3-dot', 'ring-fold3-star', 'ring-folded-dot', 'ring-folded-star']) assert.equal(sealCenterFont(byId(id)), INGAM_CENTER_FONT, id);
   assert.deepEqual(sealCenterFonts(STAMP_SHAPES), [SEAL_CENTER_FONT, INGAM_CENTER_FONT]);
   assert.deepEqual(sealCenterFonts(STAMP_SHAPES.filter((s) => s.cat === 'square')), []);
   assert.deepEqual(sealCenterFonts([byId('ring-thin-star')]), [INGAM_CENTER_FONT]);
@@ -90,12 +91,12 @@ test('가운데 한자 글꼴: 기존 직인은 본명조 900, 인감체 직인�
 
 // ───────────── 글꼴 링크 ─────────────
 
-test('fonts-link: 인감체 글꼴이 링크에 있고, 같은 글꼴의 여러 굵기는 한 항목(본명조 500;900)', () => {
+test('fonts-link: 인감체 글꼴이 링크에 있고, 같은 글꼴의 여러 굵기는 한 항목(본명조 700;900)', () => {
   const { url, count } = fontsCssUrl();
   const families = url.split('?')[1].split('&').filter((p) => p.startsWith('family=')).map((p) => p.slice(7).split(':')[0]);
   assert.equal(families.length, count);
   assert.equal(new Set(families).size, families.length, '글꼴이 두 번 나오면 안 된다');
-  assert.ok(url.includes('family=Noto+Serif+KR:wght@500;900&'), url);
+  assert.ok(url.includes('family=Noto+Serif+KR:wght@700;900&'), url);
   assert.ok(url.includes(`family=${INGAM_FONT.family.replace(/ /g, '+')}&`) || url.includes(`family=${INGAM_FONT.family.replace(/ /g, '+')}:wght@`), url);
   // index.html 은 다시 만든 링크를 쓴다 (node scripts/fonts-link.mjs)
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
@@ -235,7 +236,7 @@ test('인감체 사각·원: 글자를 모두 테 안에, 인감체 글꼴로. �
   }
 });
 
-test('인감체 직인: 4자는 맨 위를 비우고 참고 이미지 각도(58.5°·138°·221.5°·301.5°, ±2°)에, 머리가 바깥. 맨 위 점·별, 가운데 한자는 본명조 500', () => {
+test('인감체 직인: 4자는 맨 위를 비우고 참고 이미지 각도(58.5°·138°·221.5°·301.5°, ±2°)에, 머리가 바깥. 맨 위 점·별, 가운데 한자는 본명조 700', () => {
   for (const id of RING_IDS) {
     const c = render(id, 'ko', '회사이름');
     const cx = c.width / 2;
@@ -295,5 +296,43 @@ test('인감체 직인: 이름·가운데 선택지·읽는 순서·배율·효�
       const b = render(id, lang, name, { mult: 2.5, texture: true, bleed: true, rotation: 12 });
       assert.ok(b.width > a.width * 2.5, `${id} ${name}: 배율 2.5 + 회전`);
     }
+  }
+});
+
+// ───────────── 참고 직인 2차 (주식회사하이드로오피스 11자 화면) ─────────────
+
+const LONG = '주식회사하이드로오피스';
+const SEAL_RING_IDS = ['ring-seal-dot', 'ring-seal-star', 'ring-fold3-dot', 'ring-fold3-star', 'ring-folded-dot', 'ring-folded-star'];
+const angleOf = (x, cx, cy) => {
+  const [px, py] = center(x);
+  return ((Math.atan2(px - cx, -(py - cy)) * 180) / Math.PI + 360) % 360; // 맨 위 0°, 시계 방향
+};
+
+test('인감체 직인: 11자도 맨 위 표시 양옆을 비운다 (참고처럼 첫·끝 글자 가운데 사이 64°), 나머지 글자는 고르게', () => {
+  for (const id of RING_IDS) {
+    const c = render(id, 'ko', LONG);
+    const ring = glyphs(c).filter((x) => LONG.includes(x.text));
+    assert.equal(ring.map((x) => x.text).join(''), LONG, id);
+    const a = ring.map((x) => angleOf(x, c.width / 2, c.height / 2));
+    assert.ok(Math.abs(a[0] - 32) < 1 && Math.abs(a[10] - 328) < 1, `${id}: ${a.map((v) => v.toFixed(1)).join(' ')}`);
+    for (let i = 1; i < a.length; i++) assert.ok(Math.abs(a[i] - a[i - 1] - 29.6) < 0.5, `${id}: ${i} 번째 간격 ${(a[i] - a[i - 1]).toFixed(1)}°`);
+  }
+  // 네 자는 예전 각도 그대로 (위 4자 테스트), 7자까지는 topGap 배가 64° 보다 넓어 그대로다
+  const c7 = render('ring-thin-dot', 'ko', '주식회사지혜행');
+  const a7 = glyphs(c7).filter((x) => '주식회사지혜행'.includes(x.text)).map((x) => angleOf(x, c7.width / 2, c7.height / 2));
+  const step7 = 360 / (6 + 1.44);
+  assert.ok(Math.abs(a7[0] - (1.44 * step7) / 2) < 1, `7자 첫 글자 ${a7[0].toFixed(1)}°`);
+});
+
+test('참고 직인 8종: 가운데 代表理事는 본명조 700 으로 가운데 원을 거의 채운다 (참고 글자 덩이 ±0.39R, 원 0.52R)', () => {
+  for (const id of [...RING_IDS, ...SEAL_RING_IDS]) {
+    const c = render(id, 'ko', LONG);
+    const hanja = glyphs(c).filter((x) => '代表理事'.includes(x.text));
+    assert.deepEqual(hanja.map((x) => x.text).sort(), Array.from('代表理事').sort(), id);
+    for (const x of hanja) assert.ok(x.font.startsWith(`${INGAM_CENTER_FONT.weight} `) && x.font.includes(`"${INGAM_CENTER_FONT.family}"`), `${id}: ${x.font}`);
+    const circles = c.ctx.marks.filter((m) => m.type === 'stroke' && m.path.length === 1 && m.path[0].full);
+    const inner = Math.min(...circles.map((m) => m.path[0].r));
+    const ext = Math.max(...hanja.flatMap((x) => x.pts.map(([px, py]) => Math.max(Math.abs(px - c.width / 2), Math.abs(py - c.height / 2)))));
+    assert.ok(ext / inner > 0.7 && ext / inner < 0.78, `${id}: 글자 덩이 반폭 / 가운데 원 = ${(ext / inner).toFixed(3)}`);
   }
 });

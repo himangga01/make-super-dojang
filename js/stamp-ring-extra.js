@@ -35,12 +35,12 @@ export const RING_EXTRA_SHAPES = [
   ring('ring-west', '가운데 두 줄'), // 송명
   ring('ring-thin', '두 선 띠'), // 검은고딕
   // 인장체 직인: 둘레 글자까지 둥근 인장체 획으로 긋는다 (가는 테 · 맨 위 ● 또는 ★ · 가운데 작은 원)
-  ring('ring-seal-dot', '인장체 직인', { fontLabel: '인장체' }),
-  ring('ring-seal-star', '인장체 별 직인', { fontLabel: '인장체' }),
-  ring('ring-fold3-dot', '삼첩 직인', { fontLabel: '인장체' }),
-  ring('ring-fold3-star', '삼첩 별 직인', { fontLabel: '인장체' }),
-  ring('ring-folded-dot', '구첩 직인', { fontLabel: '인장체' }),
-  ring('ring-folded-star', '구첩 별 직인', { fontLabel: '인장체' }),
+  ring('ring-seal-dot', '인장체 직인', { fontLabel: '인장체', centerFont: INGAM_CENTER_FONT }),
+  ring('ring-seal-star', '인장체 별 직인', { fontLabel: '인장체', centerFont: INGAM_CENTER_FONT }),
+  ring('ring-fold3-dot', '삼첩 직인', { fontLabel: '인장체', centerFont: INGAM_CENTER_FONT }),
+  ring('ring-fold3-star', '삼첩 별 직인', { fontLabel: '인장체', centerFont: INGAM_CENTER_FONT }),
+  ring('ring-folded-dot', '구첩 직인', { fontLabel: '인장체', centerFont: INGAM_CENTER_FONT }),
+  ring('ring-folded-star', '구첩 별 직인', { fontLabel: '인장체', centerFont: INGAM_CENTER_FONT }),
 ];
 
 /** special 값 → 그리기 함수 */
@@ -747,20 +747,36 @@ export const SEAL_RING = {
   innerW: 0.013, // 가운데 원 굵기
   cellH: 0.165, // 둘레 글자 높이 (반지름 방향). 띠 폭의 band 배를 넘지 않는다
   band: 0.8,
-  aspect: 0.92, // 한글 칸 폭 / 높이
+  aspect: 1.2, // 한글 칸 폭 / 높이
   latin: 1.15, // 영문·숫자 칸 폭 = 높이 × 본래 비율 × 이 값 (한글 칸 폭까지)
-  stroke: 2, // 작은 둘레 글자는 획을 도장 전체와 비슷한 굵기로: 칸 크기 × 단계 k × 이 값
+  stroke: 2.3, // 작은 둘레 글자는 획을 도장 전체와 비슷한 굵기로: 칸 크기 × 단계 k × 이 값
   marker: 0.45, // 네 자 이하일 때 맨 위 표시가 차지하는 칸 수 (다섯 자부터는 한 칸)
   dot: 0.042, // ● 반지름
   star: 0.055, // ★ 반지름
   sep: 0.011, // 되풀이 사이 점 반지름
-  clear: 2.2, // 바깥 테 안쪽 · 가운데 원 바깥쪽과 글자 사이 흰 틈의 최소 (글자 긋는 굵기 배수, 칸 모서리 기준)
+  clear: 2.2, // 바깥 테 안쪽과 글자 사이 흰 틈의 최소 (글자 긋는 굵기 배수, 칸 모서리 기준)
+  clearIn: 1.2, // 가운데 원 바깥쪽과 글자 사이 (참고 직인은 획 하나 남짓)
+  // 둘레 글자를 칸에 꽉 차게: 단계 값 위에 덮어쓰는 접기 (빈 곳을 겹선으로 메운다). 사각·원 인장체는 그대로
+  fill: {
+    plain: { style: 'folded', folds: 1, ringFolds: 1 },
+    fold3: { style: 'folded', folds: 2, ringFolds: 1 },
+    folded: { style: 'folded', folds: 3, ringFolds: 2 },
+  },
+  draw: 1.0, // 긋는 굵기 / 간격용 굵기 (사각·원 인장체는 ROUND_SEAL.draw)
+  gap: 1.0, // 이웃 칸 사이 (간격용 굵기 배수)
+  thinMin: 0.85, // 둘레 전체 획을 가늘게 하는 한도
+  fitMin: 0.8, // 이 fit 까지는 그대로 긋는다 (흰 틈이 조금 좁아질 뿐 획끼리 붙지 않는다)
+  glyphMin: 0.8, // 그래도 빽빽한 글자만 따로 더 가늘게 하는 한도 (둘레 굵기 대비)
+  swMax: 0.0175, // 간격용 굵기 상한 (S 배수). 글자가 적을 때 획이 굵어지면 테와 띄우는 틈도 커져 글자가 작아진다
 };
 
 /**
  * 둘레 칸 각도 (맨 위에서 시계 방향, 라디안). 맨 위 표시 자리를 비우고 나머지에 고르게 놓는다.
  * 네 자 이하는 표시가 marker 칸, 다섯 자 이상은 한 칸 (둘레글자 원과 같은 규칙)
  */
+/** 마지막으로 그린 인장체 직인의 칸·굵기 (확인용) */
+export const SEAL_RING_LAST = {};
+
 export function sealRingSlots(n, marker = SEAL_RING.marker) {
   const markerW = n >= 5 ? 1 : marker;
   const step = TAU / (n + markerW);
@@ -797,6 +813,7 @@ function drawSealScriptRing(o, { level, marker }) {
   const { step, markerW, angles } = sealRingSlots(units.length);
   const L = ROUND_SEAL.levels[level];
   const ringK = L.ring ?? L.k;
+  const over = C.fill?.[level] ?? null;
   // 칸: 높이는 띠의 일정 비율, 폭은 이웃 칸과 부딪치지 않는 만큼. 글자가 많아 홀쭉해지면 높이도 줄인다.
   // 칸 바깥 모서리가 바깥 테에서, 칸 안쪽 변이 가운데 원에서 글자 긋는 굵기의 clear 배 넘게 떨어지도록 칸 높이와
   // 놓는 반지름(mid)을 정한다 (바깥 모서리는 칸 가운데보다 멀어서 칸을 띠 가운데보다 조금 안쪽에 둔다).
@@ -807,9 +824,9 @@ function drawSealScriptRing(o, { level, marker }) {
   let mid = inner + band / 2;
   let drawn = null; // 흰 틈을 잴 긋는 굵기 (앞 차례에서 fit 으로 정한 값)
   const place = () => {
-    const d = (drawn ?? sw * ROUND_SEAL.draw) * C.clear;
-    const ri = inner + d;
-    const ro = edge - d;
+    const d = drawn ?? sw * C.draw;
+    const ri = inner + d * C.clearIn;
+    const ro = edge - d * C.clear;
     const q = 1 + (cellW / cellH) ** 2 / 4;
     const hMax = (-ri + Math.sqrt(ri * ri + q * Math.max(0, ro * ro - ri * ri))) / q; // (ri + H)² + (W/2)² = ro²
     cellH = Math.min(cellH, hMax);
@@ -821,35 +838,41 @@ function drawSealScriptRing(o, { level, marker }) {
     cellH = Math.min(S * C.cellH, band * C.band);
     cellW = Math.min(cellW, cellH * C.aspect);
     place();
-    cellW = Math.min(cellH * C.aspect, ringCellMaxW(mid, cellH, step, sw * ROUND_SEAL.gap));
+    cellW = Math.min(cellH * C.aspect, ringCellMaxW(mid, cellH, step, sw * C.gap));
     if (cellW < cellH * 0.6) cellH = cellW / 0.6;
     place();
   };
   const widthOf = (c) => {
-    const g = roundGlyphInfo(c, level, sw, cellW, cellH);
+    const g = roundGlyphInfo(c, level, sw, cellW, cellH, over);
     return g && g.aspect < 1 ? Math.min(cellW, cellH * g.aspect * C.latin) : cellW;
   };
-  // 획이 아주 많은 음절은 둘레 글자 전체 획을 가늘게 (최대 40%)
+  const fitOf = (c, g) => roundGlyphInfo(c, level, g, widthOf(c) - g * C.draw, cellH - g * C.draw, over)?.fit ?? 1;
+  // 획이 아주 많은 음절이 있으면 둘레 글자 전체 획을 가늘게 (thinMin 까지). fitMin 까지는 그대로 둔다
   const thin = () => {
     const base = sw;
     for (let i = 0; i < 3; i++) {
-      const lw = sw * ROUND_SEAL.draw;
-      const fit = Math.min(1, ...units.filter((c) => c !== SEP).map((c) => roundGlyphInfo(c, level, sw, widthOf(c) - lw, cellH - lw)?.fit ?? 1));
-      if (fit > 0.995 || sw <= base * 0.6) break;
-      sw = Math.max(base * 0.6, sw * fit * 0.97);
+      const fit = Math.min(1, ...units.filter((c) => c !== SEP).map((c) => fitOf(c, sw)));
+      if (fit >= C.fitMin || sw <= base * C.thinMin) break;
+      sw = Math.max(base * C.thinMin, (sw * fit) / C.fitMin);
     }
   };
   for (let pass = 0; pass < 3; pass++) {
     for (let i = 0; i < 4; i++) {
       size();
-      sw = Math.min(S * 0.03, Math.max(S * 0.006, Math.min(cellW, cellH) * ringK * C.stroke));
+      sw = Math.min(S * C.swMax, Math.max(S * 0.006, Math.min(cellW, cellH) * ringK * C.stroke));
     }
     thin();
-    drawn = sw * ROUND_SEAL.draw;
+    drawn = sw * C.draw;
   }
   // 마지막 굵기로 한 번 더 놓는다 (굵기는 그대로: 흰 틈이 clear 배를 넘게)
   size();
-  const opt = { lw: sw * ROUND_SEAL.draw, sw, level, font: o.font, corner: ROUND_SEAL.corner * sw };
+  Object.assign(SEAL_RING_LAST, { S, sw, cellW, cellH, mid, band, inner, edge });
+  // 그래도 빽빽한 글자(fit < fitMin)만 따로 조금 더 가늘게 (glyphMin 까지): 한 글자 때문에 둘레 전체가 가늘어지지 않게
+  const optOf = (c) => {
+    const fit = c === SEP ? 1 : fitOf(c, sw);
+    const g = fit >= C.fitMin ? sw : Math.max(sw * C.glyphMin, (sw * fit) / C.fitMin);
+    return { lw: g * C.draw, sw: g, level, font: o.font, corner: ROUND_SEAL.corner * g, over };
+  };
   units.forEach((c, i) => {
     const a = -Math.PI / 2 + angles[i];
     const x = cx + Math.cos(a) * mid;
@@ -861,7 +884,7 @@ function drawSealScriptRing(o, { level, marker }) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(a + Math.PI / 2);
-    drawRoundGlyph(ctx, c, 0, 0, widthOf(c), cellH, opt);
+    drawRoundGlyph(ctx, c, 0, 0, widthOf(c), cellH, optOf(c));
     ctx.restore();
   });
 
@@ -870,13 +893,13 @@ function drawSealScriptRing(o, { level, marker }) {
   if (marker === 'star') drawStar(ctx, cx, cy - mid, Math.min(S * C.star, room * 0.4));
   else dot(ctx, cx, cy - mid, Math.min(S * C.dot, room * 0.3));
 
-  sealCenterIn(ctx, o, cx, cy, Rc - innerW / 2);
+  refCenter(ctx, o, cx, cy, Rc - innerW / 2);
   return canvas;
 }
 
 // ───────────── 인감체 직인 · 인감체 별 직인 (참고한 인감 도장의 법인 직인) ─────────────
 // 가는 테, 맨 위 ● 또는 ★, 둘레 이름은 인감체 글꼴(INGAM_FONT)을 칸에 꽉 차게 늘려 머리가 바깥을 향하게,
-// 가는 가운데 원 안에 가운데 글자(한자는 기본 직인보다 가는 본명조 500, shape.centerFont).
+// 가는 가운데 원 안에 가운데 글자(한자는 기본 직인보다 가는 본명조 700, shape.centerFont. 인장체 직인 6종도 같은 글꼴).
 // 다른 작업과 겹치지 않도록 이 묶음은 파일 끝에 덧붙인다 (모양·그리기 함수 등록 포함).
 // 가져오기 선언은 파일 어디에 있어도 모듈을 읽기 전에 처리된다
 import { INGAM_FONT, INGAM_CENTER_FONT } from './fonts.js';
@@ -895,7 +918,7 @@ Object.assign(RING_EXTRA_DRAW, {
  * 참고 이미지(4자)에서 잰 비율 (S 배수): 테 0.025, 가운데 원 반지름 0.265·굵기 0.015, 글자 칸 가운데 반지름 0.378,
  * 칸 0.165(둘레 방향)×0.15(반지름 방향). 맨 위 빈자리는 글자 사이 각도의 1.44배 (4자면 58.5°·138°·221.5°·301.5°)
  */
-const INGAM_RING = { rim: 0.025, inner: 0.015, Rc: 0.265, r: 0.378, cellW: 0.165, cellH: 0.15, topGap: 1.44, gap: 0.02, dot: 0.038, star: 0.048, sep: 0.012 };
+const INGAM_RING = { rim: 0.025, inner: 0.015, Rc: 0.265, r: 0.378, cellW: 0.165, cellH: 0.15, topGap: 1.44, topMin: 64 * DEG, gap: 0.02, dot: 0.038, star: 0.048, sep: 0.012 };
 
 function drawIngamRing(o, marker) {
   const K = INGAM_RING;
@@ -908,8 +931,12 @@ function drawIngamRing(o, marker) {
 
   // 둘레 글자: 맨 위 빈자리를 빼고 고르게 (짧은 이름은 ringUnits 가 점을 끼워 되풀이한다)
   const units = ringUnits(o.lang, o.chars, o.baseChars, o.text);
-  const step = TAU / (units.length - 1 + K.topGap);
-  const first = (K.topGap * step) / 2;
+  // 맨 위 빈자리(첫 글자와 끝 글자 가운데 사이 각도)는 글자 사이의 topGap 배, 글자가 많아도 topMin 보다 좁히지 않는다
+  // (참고 11자: 글자 가장자리 22°~338°, 가운데 사이 약 64°)
+  const n = units.length;
+  const top = Math.max((K.topGap * TAU) / (n - 1 + K.topGap), K.topMin);
+  const step = n > 1 ? (TAU - top) / (n - 1) : TAU;
+  const first = top / 2;
   const r = S * K.r;
   // 칸 폭: 이웃 칸의 안쪽 모서리끼리 K.gap 만큼 떨어지게. 칸이 좁아지면 높이도 줄여 지나치게 홀쭉해지지 않게 한다
   const cellW = Math.min(S * K.cellW, 2 * (r - (S * K.cellH) / 2) * Math.tan(step / 2) - S * K.gap);
@@ -933,16 +960,29 @@ function drawIngamRing(o, marker) {
   });
 
   // 맨 위 표시: 양옆 글자 사이 빈자리에 들어가는 크기까지
-  const free = K.topGap * step * r - cellW;
+  const free = top * r - cellW;
   if (marker === 'star') drawStar(ctx, cx, cy - r, Math.min(S * K.star, free * 0.36));
   else dot(ctx, cx, cy - r, Math.min(S * K.dot, free * 0.3));
 
-  // 가운데 글자: 참고 이미지처럼 가운데 원을 넉넉히 채운다. drawSealCenter 는 r 의 0.9 배 원 안에 넣으므로
-  // 1.12 배면 가장 촘촘한 4×4(이름 14자)도 글자 상자가 가운데 원 선 안쪽에 머문다
+  refCenter(ctx, o, cx, cy, Rc - ilw / 2);
+  return canvas;
+}
+
+/**
+ * 참고 직인 8종(인감체·인장체·삼첩·구첩 × ●·★)의 가운데 글자. 참고는 넷 모두 같은 글꼴·크기이고,
+ * 네 자(代表理事 2×2)가 가운데 원을 거의 채운다: 같은 크기(지름 77px)로 줄여 잰 글자 덩이 ±0.39R(가운데 원 0.52R),
+ * r<0.3R 잉크 0.35. 본명조 700(INGAM_CENTER_FONT) 이 0.34~0.35 로 맞는다 (500 은 0.29, 900 은 0.41).
+ * drawSealCenter 는 r 의 0.9 배 원 안에 넣으므로 2×2 는 k4 배(±0.385R): 글자 상자(90%)가 원 선에 닿지 않는
+ * 가장 큰 값 (1.21 부터 닿는다, ring-extra 테스트). 나머지 칸 수는 k 배 (가장 촘촘한 4×4, 이름 14자도 원 선 안쪽)
+ */
+const REF_CENTER = { k4: 1.19, k: 1.12 };
+function refCenter(ctx, o, cx, cy, r) {
+  const choice = SEAL_CENTERS.find((c) => c.id === o.sealCenter) ?? SEAL_CENTERS[0];
+  const n = choice.text ? Array.from(choice.text).length : o.chars.filter((c) => c.trim()).length;
+  const k = o.lang === 'ko' && choice.id !== 'star' && n === 4 ? REF_CENTER.k4 : REF_CENTER.k;
   drawSealCenter(ctx, {
     lang: o.lang, chars: o.chars, text: o.text, font: o.font, order: o.order ?? 'horizontal', sealCenter: o.sealCenter,
-    cx, cy, r: (Rc - ilw / 2) * 1.12, hanjaFont: o.shape.centerFont ?? INGAM_CENTER_FONT,
+    cx, cy, r: r * k, hanjaFont: o.shape.centerFont ?? INGAM_CENTER_FONT,
   });
-  return canvas;
 }
 export { sheet, useFont, dot, drawRun, drawCenterBlock, sealCenterIn }; // 둘레글자 꾸밈(stamp-ring-deco.js)이 쓴다

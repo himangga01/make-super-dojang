@@ -845,9 +845,13 @@ export const ROUND_SEAL = {
   },
 };
 
-/** 글자 하나의 인장체 획 (paths · shapes · aspect · fit). 인장체가 없는 글자는 null */
-export function roundGlyphInfo(ch, level, sw, iw, ih) {
-  const L = ROUND_SEAL.levels[level] ?? ROUND_SEAL.levels.plain;
+/**
+ * 글자 하나의 인장체 획 (paths · shapes · aspect · fit). 인장체가 없는 글자는 null.
+ * over: 단계 값(style·folds·ringFolds·variant)을 바꿔 쓸 때 (둘레글자 직인의 꽉 찬 글자 등)
+ */
+export function roundGlyphInfo(ch, level, sw, iw, ih, over = null) {
+  const L0 = ROUND_SEAL.levels[level] ?? ROUND_SEAL.levels.plain;
+  const L = over ? { ...L0, ...over } : L0;
   const stroke = { x: sw / Math.max(1e-3, iw), y: sw / Math.max(1e-3, ih) };
   return sealGlyph(sealChar(ch), { style: L.style, folds: L.folds, ringFolds: L.ringFolds, flatTick: ROUND_SEAL.flatTick, variant: L.variant, stroke });
 }
@@ -856,10 +860,10 @@ export function roundGlyphInfo(ch, level, sw, iw, ih) {
  * 둥근 인장체 글자 하나를 칸(cx, cy, w, h)에 꽉 차게 긋는다. lw 긋는 굵기, sw 자모 간격용 굵기, corner 꺾인 곳 반지름(px).
  * 인장체가 없는 글자는 drawGlyph 처럼 고른 글꼴로
  */
-export function drawRoundGlyph(ctx, ch, cx, cy, w, h, { lw, sw = lw, level = 'plain', font, warp = null, corner = 0 }) {
+export function drawRoundGlyph(ctx, ch, cx, cy, w, h, { lw, sw = lw, level = 'plain', font, warp = null, corner = 0, over = null }) {
   const iw = Math.max(1e-3, w - lw);
   const ih = Math.max(1e-3, h - lw);
-  const g = roundGlyphInfo(ch, level, sw, iw, ih);
+  const g = roundGlyphInfo(ch, level, sw, iw, ih, over);
   if (!g) {
     drawGlyph(ctx, ch, cx, cy, w, h, { lw, font });
     return;
