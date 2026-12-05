@@ -187,7 +187,8 @@ try {
   await page.click('#stamp-cats [data-cat="all"]');
   await page.check('#stamp-texture');
   await page.check('#stamp-bleed');
-  await page.click('details.more summary');
+  // 세부 옵션은 처음부터 펼쳐져 있다
+  check(await page.locator('details.more').evaluate((d) => d.open), '세부 옵션 기본으로 펼침');
   await page.locator('#stamp-rotation').fill('-8');
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(outDir, '5-stamp-effects.png'), fullPage: true });
