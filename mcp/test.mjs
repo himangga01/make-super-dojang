@@ -2,12 +2,13 @@
 // 슈퍼도장 MCP 서버 종단 간 테스트.   실행: cd mcp && npm test   (또는 node mcp/test.mjs)
 //   1) 로컬 stdio 모드: 모든 도구, 사진 입력, 문서에 넣기, 입력 오류
 //   2) 원격 HTTP 모드(기본 7612번): 다운로드·업로드 링크, Host 검사, SSRF 막기, 호출 제한(마지막)
+//   3) 렌더러 복구: 페이지·컨텍스트가 밖에서 닫히거나 macOS 종료 명령을 받아도 다음 호출이 그려지는지
 // 진짜 헤드리스 Chrome 과 진짜 서버 프로세스를 쓰므로 몇십 초 걸린다. 실패가 하나라도 있으면 종료 코드 1.
 //
 // 환경 변수
 //   DOJANG_TEST_DIR   결과·픽스처를 둘 폴더(없으면 시스템 임시 폴더에 만들고 끝나면 지운다)
 //   DOJANG_TEST_PORT  HTTP 테스트 포트(기본 7612). 운영 포트 7547~7550 은 거부한다
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
@@ -19,6 +20,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { chromium } from 'playwright-core';
+import { launchOptions } from './renderer.mjs';
 
 const SERVER = join(dirname(fileURLToPath(import.meta.url)), 'server.mjs');
 const HTTP_PORT = Number(process.env.DOJANG_TEST_PORT ?? 7612);
@@ -277,7 +279,7 @@ let pg = null; // about:blank 페이지 (이미지 만들기·픽셀 비교)
 const fx = {}; // photo(서명 사진), doc(문서) 등
 
 async function makeFixtures() {
-  browser = await chromium.launch({ headless: true, ...(process.env.DOJANG_CHROME ? { executablePath: process.env.DOJANG_CHROME } : { channel: 'chrome' }) });
+  browser = await chromium.launch(launchOptions());
   pg = await browser.newPage();
   const gen = (fn, arg) => pg.evaluate(fn, arg);
 
@@ -1227,6 +1229,72 @@ async function runHttp() {
   }
 }
 
+// ───────────── 3. 렌더러 복구 ─────────────
+// 시스템 Chrome 을 헤드리스로 띄우면 macOS 에는 그냥 'Google Chrome' 앱으로 보여서, Dock 에서 Chrome '종료'를 누르면 그 명령이 이 Chrome 으로 온다.
+// 프로세스는 살아 있고 열어 둔 페이지만 모두 닫힌다 (2026-12-10 운영에서 list_styles 가 이 때문에 한 번 실패). 그래도 다음 호출은 그려야 한다
+
+function chromeChildren() {
+  const out = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' });
+  return new Set(out.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter((m) => m && Number(m[2]) === process.pid && /(Google Chrome|chrom)[^/]*(\s--|$)/i.test(m[3])).map((m) => Number(m[1])));
+}
+
+async function runRecovery() {
+  await section('renderer recovery (pages closed from outside)', async () => {
+    const { Renderer } = await import('./renderer.mjs');
+    const r = new Renderer({ pages: 2 });
+    const msg = (e) => String(e?.message ?? e).split('\n')[0];
+    const drawOk = async (label) => {
+      try {
+        const c = await r.call('catalog');
+        return check(label, c?.stampShapes?.length > 0);
+      } catch (e) {
+        return check(label, false, msg(e));
+      }
+    };
+    const before = chromeChildren();
+    try {
+      await drawOk('renderer draws before anything is closed');
+      for (const p of r.browser.contexts()[0].pages()) await p.close();
+      await drawOk('all idle pages closed → the next call still draws');
+      await drawOk('… and the call after it');
+
+      const jobs = [1, 2, 3, 4].map(() => r.call('sheet', 'stamp', { name: '홍길동', lang: 'ko' }).then(() => 'ok', msg));
+      await sleep(150);
+      for (const p of r.browser.contexts()[0].pages()) await p.close().catch(() => {});
+      const res = await Promise.all(jobs);
+      check('pages closed mid-render → 4 concurrent calls all draw', res.every((x) => x === 'ok'), res.join(' | '));
+
+      const oldBrowser = r.browser;
+      await r.browser.contexts()[0].close();
+      await drawOk('whole context closed → browser is relaunched and the call draws');
+      check('… on a new browser', r.browser && r.browser !== oldBrowser);
+
+      if (process.platform === 'darwin') {
+        const pid = [...chromeChildren()].find((p) => !before.has(p) && (() => { try { process.kill(p, 0); return true; } catch { return false; } })());
+        if (!pid) warn('could not find the render Chrome pid; skipped the macOS app checks');
+        else if (/Headless Shell/.test(r.browserLabel ?? '')) {
+          // 시스템 Chrome 은 번들 ID com.google.Chrome·일반 앱(Dock 아이콘)으로 등록돼 Dock 클릭·종료 명령이 이쪽으로 왔다.
+          // Headless Shell 은 번들 ID 가 없고 Dock 에 나오지 않아야 한다 (activationPolicy 0 = 일반 앱)
+          const js = `ObjC.import('AppKit'); const a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid}); a.isNil() ? '{}' : JSON.stringify({ bundleId: ObjC.unwrap(a.bundleIdentifier) ?? null, policy: Number(a.activationPolicy) })`;
+          const app = JSON.parse(execFileSync('osascript', ['-l', 'JavaScript', '-e', js], { encoding: 'utf8' }).trim() || '{}');
+          info(`render browser: ${r.browserLabel} (pid ${pid}), bundle id ${app.bundleId ?? 'none'}, activation policy ${app.policy ?? '-'}`);
+          check('render browser is not registered as the Google Chrome app', app.bundleId !== 'com.google.Chrome', String(app.bundleId));
+          check('render browser has no Dock presence (not a regular app)', app.policy !== 0, String(app.policy));
+        } else {
+          warn(`render browser is ${r.browserLabel}; macOS treats it as the user's Chrome app. Run: cd mcp && npm run install-browser`);
+          // 실제 사고와 같은 길: 이 pid 하나에만 macOS 종료(Quit) 애플 이벤트를 보낸다 (사용자 Chrome 은 건드리지 않는다)
+          const sent = execFileSync('osascript', ['-l', 'JavaScript', '-e', `ObjC.import('AppKit'); const a = $.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid}); a.isNil() ? 'none' : String(a.terminate)`], { encoding: 'utf8' }).trim();
+          await sleep(1000);
+          info(`Quit Apple Event to render Chrome ${pid}: ${sent}, open pages after: ${r.browser?.contexts()[0]?.pages().length ?? '-'}`);
+          await drawOk('macOS Quit Apple Event to the render Chrome → the next call still draws');
+        }
+      }
+    } finally {
+      await r.close();
+    }
+  });
+}
+
 // ───────────── 시간 요약 ─────────────
 
 function printTimings() {
@@ -1259,6 +1327,7 @@ try {
     check('document fixture is a 1240×1754 JPEG', jpegSize(fx.doc)?.width === 1240 && jpegSize(fx.doc)?.height === 1754);
   });
   await runStdio();
+  await runRecovery();
   try {
     await runHttp();
   } catch (err) {

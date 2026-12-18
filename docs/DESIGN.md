@@ -423,3 +423,24 @@ PDF 문서 직접 편집은 PDF 해석 라이브러리(수 MB)가 필요해 이�
   - 간격용 굵기 상한 `swMax` 0.0175S: 글자가 적을 때 획이 굵어져 테와의 틈이 커지고 글자가 작아지는 것을 막습니다.
   - `fill`: 둘레 글자만 `style: 'folded'`로 덮어써 자리가 있으면 빈 곳을 겹선으로 메웁니다(`roundGlyphInfo(…, over)`). 사각·원 인장체 단계 값은 그대로입니다.
   - 획을 그냥 굵게 하거나(stroke 2→3) 글자마다 굵기를 따로 두면 '드'·'로'만 굵어지고 나머지는 그대로라 쓰지 않았습니다.
+
+## 29. MCP 렌더 브라우저: Chrome Headless Shell
+
+- **증상 (2026-12-10):** 공개 MCP의 `list_styles`가 `Target page, context or browser has been closed`로 한 번 실패했습니다.
+- **원인:** MCP 렌더러는 시스템 Google Chrome을 헤드리스로 띄우고 있었습니다(`channel: 'chrome'`). macOS는 이 프로세스를 사용자의 'Google Chrome' 앱으로 여깁니다.
+  - 사용자 Chrome이 꺼져 있을 때 Dock에서 Chrome을 누르면, 창 없는 이 Chrome이 대신 앞으로 와서 사용자에게는 Chrome이 열리지 않는 것처럼 보입니다.
+  - Dock에서 '종료'를 누르면 이 Chrome이 종료 명령(Quit AppleEvent)을 받습니다. 프로세스는 Playwright 연결 때문에 살아 있지만 열어 둔 페이지는 모두 닫혀, 다음 호출이 실패했습니다.
+- **대책 1, 복구 (`mcp/renderer.mjs`):**
+  - 쉬던 페이지가 닫혀 있으면 꺼낼 때 새로 엽니다.
+  - 닫힘·충돌·연결 끊김 오류는 새 페이지에서 한 번 더 그리고, 새 페이지도 못 열면 브라우저를 다시 띄웁니다.
+  - 복구할 때마다 `[render] warn:` 한 줄을 남겨 워치독이 셉니다.
+- **대책 2, 브라우저 분리:**
+  - 기본 브라우저를 Playwright의 Chrome Headless Shell로 바꿨습니다. playwright-core 1.65.1에 맞는 159.0.8154.6을 `mcp/.browsers`에 받아 두며, git에는 넣지 않습니다(`npm run install-browser`).
+  - 앱 번들이 아닌 실행 파일이라 번들 ID가 없고 Dock에도 나오지 않습니다(UIElement).
+  - 시스템 Chrome은 `com.google.Chrome` 일반 앱(activationPolicy 0)으로 등록돼 Dock 아이콘과 묶였습니다.
+  - 고르는 순서는 `DOJANG_CHROME` → `mcp/.browsers` → 시스템 Chrome입니다.
+- **테스트:** `mcp/test.mjs`의 "renderer recovery"에서 확인합니다.
+  - 쉬던 페이지가 모두 닫힘
+  - 그리는 도중 닫힘
+  - 컨텍스트째 닫힘
+  - 렌더 브라우저가 `com.google.Chrome`으로 등록되지 않고 Dock에 나오지 않음. 시스템 Chrome으로 돌릴 때는 대신 종료 명령을 보내 봅니다.

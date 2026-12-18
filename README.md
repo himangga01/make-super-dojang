@@ -98,8 +98,9 @@ AI 도구가 슈퍼도장 기능을 직접 쓰게 하는 MCP 서버입니다(`mc
 # 원격 (Claude Code). claude.ai에서는 설정 → 커넥터 → 사용자 지정 커넥터에 같은 주소를 넣습니다
 claude mcp add --transport http super-dojang https://dojangfree.jihyeadminoffice.com/mcp
 
-# 로컬: Google Chrome이 설치되어 있어야 합니다
+# 로컬
 cd mcp && npm install
+npm run install-browser   # 그리기용 Chrome Headless Shell(약 100MB)을 mcp/.browsers에 받습니다. 건너뛰면 설치된 Google Chrome을 씁니다
 claude mcp add super-dojang -- node "$PWD/server.mjs"
 ```
 

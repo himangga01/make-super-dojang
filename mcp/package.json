@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node server.mjs",
     "http": "node server.mjs --http 7550",
-    "test": "node test.mjs"
+    "test": "node test.mjs",
+    "install-browser": "PLAYWRIGHT_BROWSERS_PATH=.browsers playwright-core install chromium-headless-shell"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
