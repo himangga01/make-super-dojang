@@ -20,7 +20,7 @@ test('인장체 추가 12종: id·분류·이름표·그리기 함수', () => {
   for (const s of SEAL_EXTRA_SHAPES) {
     assert.equal(s.cat, 'seal', s.id);
     assert.ok(['인장체', '인감체'].includes(s.fontLabel), s.id);
-    assert.ok(s.label.length > 0 && Array.from(s.label).length <= 8, `${s.id}: 이름 길이 ${s.label}`);
+    assert.ok(s.label.length > 0 && Array.from(s.label).length <= 11, `${s.id}: 이름 길이 ${s.label}`);
     assert.equal(typeof SEAL_EXTRA_DRAW[s.special], 'function', `${s.id}: 그리기 함수 ${s.special}`);
   }
   // 흰 글자를 지워 내는 두 모양만 번짐을 스스로 준다

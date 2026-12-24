@@ -51,9 +51,12 @@ test('삼첩 원 · 둥근 인장체 6종: 인장체 분류, 이름표 아래에
     assert.equal(s.cat, 'seal', s.id);
     assert.equal(s.fontLabel, '인장체', s.id);
     assert.ok(!s.sealCenter && !s.selfBleed, s.id);
-    assert.ok(s.label && Array.from(s.label).length <= 8, `${s.id}: ${s.label}`);
+    assert.ok(s.label && Array.from(s.label).length <= 11, `${s.id}: ${s.label}`);
     assert.equal(typeof SEAL_EXTRA_DRAW[s.special], 'function', `${s.id}: 그리기 함수`);
   }
+  assert.deepEqual(list.filter((s) => s.id.startsWith('seal-round-')).map((s) => s.label).sort(), [
+    '둥근 인장 2단 사각', '둥근 인장 2단 원', '둥근 인장 3단 사각', '둥근 인장 3단 원', '둥근 인장 사각', '둥근 인장 원',
+  ]);
   const labels = STAMP_SHAPES.map((s) => s.label);
   for (const s of list) assert.equal(labels.filter((l) => l === s.label).length, 1, `${s.label} 이름표 중복`);
 });

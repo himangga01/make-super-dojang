@@ -162,6 +162,11 @@ try {
   await page.click('#panel-stamp button[type="submit"]');
   await page.waitForFunction(() => document.querySelectorAll('#stamp-results .card').length === 105);
   check(true, '한글 도장 105가지');
+  for (const width of [320, 400]) {
+    await page.setViewportSize({ width, height: 860 });
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check(over <= 0, `도장 탭이 옆으로 밀리지 않음 (폭 ${width}px, 넘침 ${over}px)`);
+  }
   check((await page.locator('#stamp-results .card-warn').count()) === 0, '한글 도장 글꼴 모두 로드');
   await page.screenshot({ path: join(outDir, '4-stamp-ko.png'), fullPage: true });
   await page.click('#stamp-cats [data-cat="office"]');

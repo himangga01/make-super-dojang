@@ -33,13 +33,13 @@ export const SEAL_EXTRA_SHAPES = [
   shape('seal-thin-square', '인감체 사각', { fontLabel: '인감체', font: INGAM_FONT }),
   shape('seal-thin-circle', '인감체 원', { fontLabel: '인감체', font: INGAM_FONT }),
   shape('seal-fold3-circle', '삼첩 원'),
-  // 둥근 인장체: 가는 획 · 둥근 끝 · 둥근 꺾임 (기본형 · 삼첩 · 구첩 × 사각 · 원)
+  // 둥근 인장체: 가는 획 · 둥근 끝 · 둥근 꺾임 (1단 기본형 · 2단 · 3단 × 사각 · 원)
   shape('seal-round-plain-square', '둥근 인장 사각'),
-  shape('seal-round-fold3-square', '둥근 삼첩 사각'),
-  shape('seal-round-folded-square', '둥근 구첩 사각'),
+  shape('seal-round-fold3-square', '둥근 인장 2단 사각'),
+  shape('seal-round-folded-square', '둥근 인장 3단 사각'),
   shape('seal-round-plain-circle', '둥근 인장 원'),
-  shape('seal-round-fold3-circle', '둥근 삼첩 원'),
-  shape('seal-round-folded-circle', '둥근 구첩 원'),
+  shape('seal-round-fold3-circle', '둥근 인장 2단 원'),
+  shape('seal-round-folded-circle', '둥근 인장 3단 원'),
 ];
 
 /** special 값 → 그리기 함수 */
