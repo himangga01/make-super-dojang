@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32, createZip, uniqueNames } from '../js/core/zip.js';
@@ -34,7 +34,9 @@ test('ZIP: 한글 파일 이름과 내용이 그대로 풀린다', (t) => {
   writeFileSync(path, zip);
   execFileSync('unzip', ['-tq', path]); // CRC 검사 실패 시 예외
   assert.equal(execFileSync('unzip', ['-p', path, 'b.txt']).toString(), 'hello');
-  assert.match(execFileSync('unzip', ['-Z1', path]).toString(), /01_원형_나눔명조\.png/);
+  // 목록 출력(-Z1)은 로케일에 따라 한글을 ? 로 가리므로, 실제로 풀어서 이름과 읽기 권한을 확인한다
+  execFileSync('unzip', ['-q', path, '-d', join(dir, 'out')]);
+  assert.deepEqual([...readFileSync(join(dir, 'out', '01_원형_나눔명조.png'))], [1, 2, 3, 4]);
 });
 
 test('중복 파일 이름 정리', () => {

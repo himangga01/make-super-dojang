@@ -29,6 +29,10 @@ export class SignaturePad {
     return this.strokes.length === 0;
   }
 
+  get isDrawing() {
+    return this.current !== null;
+  }
+
   resize() {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;

@@ -8,14 +8,66 @@
   <title>슈퍼도장 · 무료 전자서명·도장 만들기</title>
   <meta name="description" content="직접 그리거나 이름만 입력해 전자서명과 도장을 만들고, 투명 배경 PNG로 바로 내려받으세요. 서명 형태 한글·영문 각 24가지, 도장 105가지, 문서에 바로 넣기까지. 한글·영문 지원.">
   <meta name="theme-color" content="#e5483b">
-  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://dojangfree.jihyeadminoffice.com/">
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <!-- 카카오톡·문자 등에 주소를 보냈을 때 나오는 미리보기 -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="슈퍼도장">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:url" content="https://dojangfree.jihyeadminoffice.com/">
+  <meta property="og:title" content="슈퍼도장 · 무료 전자서명·도장 만들기">
+  <meta property="og:description" content="이름만 입력하면 서명 24가지, 도장 105가지. 투명 배경 PNG로 바로 내려받고 문서 이미지에 바로 찍으세요. 설치·가입 없이 무료.">
+  <meta property="og:image" content="https://dojangfree.jihyeadminoffice.com/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="슈퍼도장으로 만든 도장과 서명 예시">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "슈퍼도장",
+    "url": "https://dojangfree.jihyeadminoffice.com/",
+    "description": "직접 그리거나 이름만 입력해 전자서명과 도장 이미지를 만들고 투명 배경 PNG로 내려받는 무료 웹 도구",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "JavaScript 필요",
+    "inLanguage": "ko",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" },
+    "publisher": { "@type": "Organization", "name": "지혜행정사사무소", "url": "https://jihyeadminoffice.com/" }
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- 글꼴 CSS 는 화면 그리기를 막지 않도록 print 로 받아 두고, 서명·도장을 만들 때 js/fonts.js 가 켠다 -->
   <link id="font-css" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&family=Nanum+Brush+Script&family=East+Sea+Dokdo&family=Dokdo&family=Gaegu:wght@700&family=Hi+Melody&family=Gamja+Flower&family=Yeon+Sung&family=Poor+Story&family=Single+Day&family=Cute+Font&family=Kirang+Haerang&family=Stylish&family=Black+And+White+Picture&family=Great+Vibes&family=Dancing+Script:wght@600&family=Allura&family=Sacramento&family=Alex+Brush&family=Mr+Dafoe&family=Homemade+Apple&family=Caveat:wght@600&family=Pinyon+Script&family=Herr+Von+Muellerhoff&family=Monsieur+La+Doulaise&family=La+Belle+Aurore&family=Kristi&family=Satisfy&family=Parisienne&family=Yellowtail&family=Rouge+Script&family=Mrs+Saint+Delafield&family=Cedarville+Cursive&family=Reenie+Beanie&family=Marck+Script&family=Nanum+Myeongjo:wght@800&family=Noto+Serif+KR:wght@700;900&family=Song+Myung&family=Black+Han+Sans&family=Gowun+Batang:wght@700&family=Do+Hyeon&family=Hahmlet:wght@700&family=Jua&family=Gugi&family=Gothic+A1:wght@900&family=Sunflower:wght@700&family=Gasoek+One&family=Bagel+Fat+One&family=Asta+Sans:wght@800&family=Cinzel:wght@700&family=Playfair+Display:wght@700&family=Libre+Baskerville:wght@700&family=Oswald:wght@600&family=Special+Elite&family=Black+Ops+One&family=Bebas+Neue&display=block" media="print" crossorigin="anonymous">
-  <link rel="stylesheet" href="css/style.css?v=20261122-1">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- 모듈을 불러온 뒤에야 다음 모듈을 알게 되어 차례로 기다리는 것을 줄인다 (tests/site.test.js 가 빠진 파일을 확인) -->
+  <link rel="modulepreload" href="js/app.js">
+  <link rel="modulepreload" href="js/doc-composer.js">
+  <link rel="modulepreload" href="js/exporter.js">
+  <link rel="modulepreload" href="js/fonts.js">
+  <link rel="modulepreload" href="js/library.js">
+  <link rel="modulepreload" href="js/photo-import.js">
+  <link rel="modulepreload" href="js/signature-gen.js">
+  <link rel="modulepreload" href="js/signature-pad.js">
+  <link rel="modulepreload" href="js/signature-styles.js">
+  <link rel="modulepreload" href="js/stamp-gen.js">
+  <link rel="modulepreload" href="js/stamp-ring-deco.js">
+  <link rel="modulepreload" href="js/stamp-ring-extra.js">
+  <link rel="modulepreload" href="js/stamp-ring-shape.js">
+  <link rel="modulepreload" href="js/stamp-seal-extra.js">
+  <link rel="modulepreload" href="js/core/geometry.js">
+  <link rel="modulepreload" href="js/core/image.js">
+  <link rel="modulepreload" href="js/core/random.js">
+  <link rel="modulepreload" href="js/core/seal-glyph.js">
+  <link rel="modulepreload" href="js/core/text.js">
+  <link rel="modulepreload" href="js/core/zip.js">
 </head>
 <body>
+  <a class="skip" href="#main">본문으로 건너뛰기</a>
   <header class="site-header">
     <div class="header-inner">
       <a class="brand" href="./">
@@ -45,11 +97,13 @@
     </div>
   </header>
 
-  <main class="container">
+  <main class="container" id="main" tabindex="-1">
     <section class="hero">
       <h1>전자서명·도장 만들기</h1>
       <p>직접 그리거나 이름만 입력하세요. 투명 배경 PNG로 바로 내려받고, 문서 이미지에 바로 찍을 수도 있어요.</p>
     </section>
+
+    <noscript><p class="notice">서명·도장을 만들려면 자바스크립트가 필요해요. 브라우저 설정에서 자바스크립트를 켜 주세요.</p></noscript>
 
     <section class="panel" aria-label="만들기">
       <div class="tabs" role="tablist" aria-label="만들기 방식">
@@ -68,7 +122,7 @@
 
         <div id="draw-pad-mode" class="mode-box">
           <div class="pad-wrap">
-            <canvas id="pad" class="pad" aria-label="서명 입력 영역. 손가락이나 마우스로 서명하세요."></canvas>
+            <canvas id="pad" class="pad" role="img" aria-label="서명 입력 영역. 손가락이나 마우스로 서명하세요."></canvas>
             <div class="pad-guide" aria-hidden="true"><span>✕</span></div>
             <p class="pad-hint" id="pad-hint">여기에 서명하세요</p>
             <div class="pad-tools">
@@ -116,7 +170,7 @@
             <label><input type="radio" name="sign-lang" value="en"><span>영문</span></label>
           </div>
           <div class="name-input">
-            <input type="text" id="sign-name" name="name" placeholder="이름을 입력해 주세요" maxlength="14" autocomplete="name" enterkeyhint="done" aria-describedby="sign-count">
+            <input type="text" id="sign-name" name="name" aria-label="서명으로 만들 이름" placeholder="이름을 입력해 주세요" maxlength="14" autocomplete="name" enterkeyhint="done" aria-describedby="sign-count">
             <span class="count" id="sign-count">0/14</span>
             <button type="submit" class="btn btn-outline">만들기</button>
           </div>
@@ -149,7 +203,7 @@
             <label><input type="radio" name="stamp-lang" value="en"><span>영문</span></label>
           </div>
           <div class="name-input">
-            <input type="text" id="stamp-name" name="name" placeholder="이름을 입력해 주세요" maxlength="14" autocomplete="name" enterkeyhint="done" aria-describedby="stamp-count">
+            <input type="text" id="stamp-name" name="name" aria-label="도장으로 만들 이름" placeholder="이름을 입력해 주세요" maxlength="14" autocomplete="name" enterkeyhint="done" aria-describedby="stamp-count">
             <span class="count" id="stamp-count">0/14</span>
             <button type="submit" class="btn btn-outline">만들기</button>
           </div>
@@ -227,7 +281,7 @@
         <p class="hint" id="doc-add-hint">직접 서명 탭에서 서명을 그리거나, 서명·도장 생성 탭에서 하나를 고르면 여기서 넣을 수 있어요. 보관함 항목은 '문서에 넣기' 버튼으로 올려요.</p>
         <p class="hint">올린 항목은 끌어서 옮기고, 오른쪽 아래 동그란 손잡이를 끌어 크기를 바꿔요.</p>
         <p class="notice">본인 문서에 본인 서명·도장만 넣어 주세요. 다른 사람 명의로 문서를 꾸미면 사문서 위조가 될 수 있어요.</p>
-        <div class="doc-stage multiply" id="doc-stage" aria-label="문서 미리보기">
+        <div class="doc-stage multiply" id="doc-stage" role="group" aria-label="문서 미리보기">
           <p class="empty">문서 이미지를 먼저 선택해 주세요.</p>
         </div>
         <div class="options">
@@ -293,6 +347,35 @@
       <div class="library-grid" id="library-grid">
         <p class="empty">저장한 서명·도장이 여기에 모여요.</p>
       </div>
+    </section>
+
+    <!-- 자주 묻는 질문 -->
+    <section class="panel faq" aria-labelledby="faq-title">
+      <h2 id="faq-title">자주 묻는 질문</h2>
+      <details>
+        <summary>만든 도장·서명에 법적 효력이 있나요?</summary>
+        <p>만든 결과는 이미지일 뿐, 등록된 인감이나 공인 전자서명의 효력은 없어요. 인감증명서나 인증서가 필요한 곳에는 쓸 수 없으니, 이미지 도장을 받아 주는지 제출할 곳에 먼저 확인해 주세요.</p>
+      </details>
+      <details>
+        <summary>이름이나 문서가 서버로 보내지나요?</summary>
+        <p>아니요. 서명·도장·문서 이미지는 모두 이 브라우저 안에서만 만들어요. 다만 글꼴을 Google Fonts에서 받기 때문에 접속 정보(IP 주소 등)는 Google에 전달돼요. 보관함과 마지막에 입력한 이름은 이 브라우저에만 저장되고, 보관함의 '모두 지우기'로 지울 수 있어요.</p>
+      </details>
+      <details>
+        <summary>한글(HWP)이나 워드 문서에는 어떻게 넣나요?</summary>
+        <p>배경을 '투명'으로 두고 PNG를 내려받아 문서에 그림으로 넣으세요. 그림 배치를 '글 앞으로'(워드는 '텍스트 앞')로 바꾸면 글자 위에 겹쳐 놓을 수 있어요.</p>
+      </details>
+      <details>
+        <summary>PDF에도 찍을 수 있나요?</summary>
+        <p>PDF 파일은 바로 열 수 없어요. 화면을 캡처하거나 이미지(JPG·PNG)로 저장한 뒤 '문서에 넣기' 탭에서 올려 주세요.</p>
+      </details>
+      <details>
+        <summary>회사 도장(법인 직인)도 만들 수 있나요?</summary>
+        <p>'도장 생성' 탭에 회사 이름을 14자까지 입력하고 '둘레글자'를 고르세요. 가운데 글자는 세부 옵션의 '직인 가운데'에서 代表理事, 대표이사, 직인 등으로 바꿀 수 있어요.</p>
+      </details>
+      <details>
+        <summary>보관함에 저장한 것이 사라졌어요.</summary>
+        <p>보관함은 저장한 기기의 그 브라우저에서만 보여요. 방문 기록을 지우거나 사생활 보호 창을 닫으면 함께 지워지고, iPhone Safari는 7일 동안 들르지 않으면 지울 수 있어요. 오래 쓸 것은 PNG로 내려받아 두세요.</p>
+      </details>
     </section>
 
     <div class="quickbar" id="quickbar" hidden>

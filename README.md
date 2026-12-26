@@ -54,6 +54,8 @@ Claude 같은 AI 도구에서 쓸 수 있는 **MCP 서버**도 있습니다. 아
 2. **직접 그리기**: '직접 서명' 탭에서 서명하고 아래 '저장 옵션'에서 PNG로 내려받습니다. 종이 서명을 쓰려면 '사진에서 가져오기'를 고르고 밝은 곳에서 찍은 사진을 올립니다.
 3. **문서에 넣기**: 먼저 서명이나 도장을 만들어 고른 뒤 '문서에 넣기' 탭에서 문서 이미지를 올리고 넣을 항목을 누릅니다. 끌어서 옮기고 오른쪽 아래 손잡이로 크기를 바꾼 뒤 '완성 문서 다운로드'를 누릅니다.
 
+주소 뒤에 `#sign`, `#stamp`, `#doc`을 붙이면 그 탭이 바로 열립니다(예: <https://dojangfree.jihyeadminoffice.com/#stamp>).
+
 ## 주의
 
 - 만든 서명·도장은 **이미지일 뿐**이며 등록된 인감이나 공인 전자서명의 효력이 없습니다.
@@ -67,7 +69,7 @@ Claude 같은 AI 도구에서 쓸 수 있는 **MCP 서버**도 있습니다. 아
 - 문서 이미지는 긴 변 4000px까지 원본 해상도를 유지하고, 그보다 크면 줄여서 저장합니다. 5천만 화소를 넘는 이미지는 받지 않습니다.
 - iPhone Safari는 7일 동안 방문하지 않은 사이트의 저장 데이터를 지울 수 있어, 보관함 항목이 사라질 수 있습니다. 오래 쓸 이미지는 PNG로 내려받아 두세요.
 - 클립보드 복사는 HTTPS 주소에서만 동작합니다.
-- 브라우저 테스트는 Chromium으로만 했습니다. Safari 관련 처리(복사, 공유, 캔버스 크기 한도)는 알려진 동작에 맞춰 구현했지만 실제 Safari에서는 확인하지 못했습니다.
+- 브라우저 흐름 테스트는 Chromium, WebKit(Safari 엔진), Firefox에서 통과했습니다. 실제 iPhone에서의 복사·공유 동작은 확인하지 못했습니다.
 
 ## 실행
 
@@ -77,11 +79,11 @@ Claude 같은 AI 도구에서 쓸 수 있는 **MCP 서버**도 있습니다. 아
 npm start          # http://localhost:8080 (Node.js 18 이상)
 ```
 
-개발용 서버(`scripts/serve.mjs`)는 모든 파일에 `Cache-Control: no-cache`와 내용 기준 `ETag`를 붙입니다. 고친 파일은 바로 반영되고, 바뀌지 않은 파일은 304로 응답해 다시 내려받지 않습니다. 기본으로 `127.0.0.1`에서만 받습니다. 같은 네트워크의 휴대폰에서 확인하려면 `SERVE_HOST=0.0.0.0 npm start`로 실행하세요.
+개발용 서버(`scripts/serve.mjs`)는 모든 파일에 `Cache-Control: no-cache`와 내용 기준 `ETag`를 붙입니다. 화면에 쓰는 파일(`index.html`, `css/`, `js/`, `assets/`, `robots.txt`, `sitemap.xml`, `favicon.ico`)만 내보내고, 저장소의 나머지는 404로 응답합니다. 고친 파일은 바로 반영되고, 바뀌지 않은 파일은 304로 응답해 다시 내려받지 않습니다. 기본으로 `127.0.0.1`에서만 받습니다. 같은 네트워크의 휴대폰에서 확인하려면 `SERVE_HOST=0.0.0.0 npm start`로 실행하세요.
 
 ## 배포
 
-저장소 폴더를 그대로 정적 호스팅(GitHub Pages, Netlify, S3 등)에 올리면 됩니다. GitHub Pages라면 저장소 Settings → Pages에서 배포 브랜치(`main`)와 루트 폴더(`/`)를 고르면 됩니다.
+화면에 쓰는 파일만 정적 호스팅(GitHub Pages, Netlify, S3 등)에 올리면 됩니다. 저장소 폴더를 통째로 올리면 문서와 스크립트까지 공개됩니다. 주소가 바뀌면 `index.html`의 canonical·og 주소와 `robots.txt`, `sitemap.xml`도 바꿔 주세요. GitHub Pages라면 저장소 Settings → Pages에서 배포 브랜치(`main`)와 루트 폴더(`/`)를 고르면 됩니다.
 
 ## MCP
 
@@ -131,8 +133,8 @@ claude mcp add super-dojang -- node "$PWD/server.mjs"
 ## 개발
 
 ```bash
-npm test                     # 단위 테스트 121개 (Node 내장 테스트 러너)
-npm run e2e                  # 브라우저 흐름 테스트 29항목 (Playwright 필요)
+npm test                     # 단위 테스트 131개 (Node 내장 테스트 러너)
+npm run e2e                  # 브라우저 흐름 테스트 47항목 (Playwright 필요). E2E_BROWSER=webkit|firefox 로 다른 엔진
 node scripts/fonts-link.mjs  # js/fonts.js 글꼴 목록을 바꾼 뒤 index.html 글꼴 링크 갱신
 ```
 

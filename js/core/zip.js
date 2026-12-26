@@ -66,7 +66,8 @@ export function createZipParts(files, date = new Date()) {
 
     const central = new DataView(new ArrayBuffer(46));
     central.setUint32(0, 0x02014b50, true);
-    central.setUint16(4, 20, true);
+    // 만든 곳을 유닉스(3)로 적는다. DOS(0)로 적으면 macOS·리눅스의 unzip 이 한글 이름을 옛 DOS 글자로 바꿔 깨뜨린다
+    central.setUint16(4, (3 << 8) | 20, true);
     central.setUint16(6, 20, true);
     central.setUint16(8, 0x0800, true);
     central.setUint16(10, 0, true);
@@ -76,6 +77,7 @@ export function createZipParts(files, date = new Date()) {
     central.setUint32(20, size, true);
     central.setUint32(24, size, true);
     central.setUint16(28, name.length, true);
+    central.setUint32(38, (0o100644 << 16) >>> 0, true); // 유닉스 권한 rw-r--r-- (비워 두면 풀린 파일을 열 수 없다)
     central.setUint32(42, offset, true);
     centrals.push(new Uint8Array(central.buffer), name);
 

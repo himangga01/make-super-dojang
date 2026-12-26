@@ -1,6 +1,9 @@
 // 문서 이미지 위에 서명·도장을 올려 한 장으로 저장한다.
 import { loadImageFile } from './photo-import.js';
 
+/** '움직임 줄이기'를 켠 사람에게는 부드러운 스크롤을 쓰지 않는다 */
+export const scrollBehavior = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
+
 export class DocComposer {
   /**
    * @param {HTMLElement} stage 문서와 서명이 놓일 영역
@@ -8,6 +11,7 @@ export class DocComposer {
    */
   constructor(stage, { onChange } = {}) {
     this.stage = stage;
+    stage.tabIndex = -1; // 항목을 뺀 뒤 초점을 둘 곳
     this.onChange = onChange ?? (() => {});
     this.doc = null; // 원본 해상도 캔버스
     this.docType = 'image/png';
@@ -15,6 +19,7 @@ export class DocComposer {
     this.overlays = []; // 문서 픽셀 좌표 {canvas, x, y, w, h, el}
     this.selected = null;
     this.multiply = true;
+    this.loadToken = 0;
     new ResizeObserver(() => this.layout()).observe(stage);
   }
 
@@ -22,8 +27,12 @@ export class DocComposer {
     return Boolean(this.doc);
   }
 
+  /** @returns {Promise<boolean>} 읽는 동안 다른 문서를 골라 이 문서를 버렸으면 false */
   async setDocument(file) {
-    this.doc = await loadImageFile(file, 4000);
+    const token = ++this.loadToken;
+    const doc = await loadImageFile(file, 4000);
+    if (token !== this.loadToken) return false;
+    this.doc = doc;
     this.docType = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png';
     this.docName = file.name.replace(/\.[^.]+$/, '');
     this.overlays.forEach((o) => o.el.remove());
@@ -35,6 +44,7 @@ export class DocComposer {
     this.stage.classList.add('has-doc');
     this.layout();
     this.onChange();
+    return true;
   }
 
   /** 화면 표시 배율 (문서 픽셀 → CSS 픽셀) */
@@ -67,7 +77,7 @@ export class DocComposer {
     // (scrollIntoView 는 무대 자체를 스크롤해 문서 윗부분이 영영 가려질 수 있어 쓰지 않는다)
     const r = o.el.getBoundingClientRect();
     if (r.top < 60 || r.bottom > window.innerHeight - 20) {
-      window.scrollTo({ top: window.scrollY + r.top + r.height / 2 - window.innerHeight / 2, behavior: 'smooth' });
+      window.scrollTo({ top: window.scrollY + r.top + r.height / 2 - window.innerHeight / 2, behavior: scrollBehavior() });
     }
     this.onChange();
     return o;
@@ -142,8 +152,12 @@ export class DocComposer {
     del.textContent = '×';
     del.addEventListener('pointerdown', (e) => e.stopPropagation());
     del.addEventListener('click', () => {
+      const hadFocus = el.contains(document.activeElement);
       el.remove();
       this.overlays = this.overlays.filter((x) => x !== o);
+      if (this.selected === o) this.selected = null;
+      // 초점이 있던 항목이 사라지면 키보드 위치가 페이지 맨 위로 튀므로 남은 항목이나 문서 영역으로 옮긴다
+      if (hadFocus) (this.overlays.at(-1)?.el ?? this.stage).focus({ preventScroll: true });
       this.onChange();
     });
 

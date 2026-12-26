@@ -5,7 +5,7 @@ import { renderSignature, transformText } from './signature-gen.js';
 import { renderStamp, STAMP_SHAPES, STAMP_CATEGORIES, SEAL_CENTERS, SEAL_CENTER_TEXT, stampFont, usesSealCenter, sealCenterFont, sealCenterFonts } from './stamp-gen.js';
 import { finalize, toPngBlob, downloadBlob, canCopyImage, copyBlob } from './exporter.js';
 import { PhotoSignature, loadImageFile } from './photo-import.js';
-import { DocComposer } from './doc-composer.js';
+import { DocComposer, scrollBehavior } from './doc-composer.js';
 import * as library from './library.js';
 import { createZipParts, uniqueNames } from './core/zip.js';
 import {
@@ -44,7 +44,6 @@ const state = {
   drawItem: null,
   photoItem: null,
   zipBusy: { sign: false, stamp: false },
-  frozen: { sign: null, stamp: null }, // ZIP 을 만드는 동안 고정한 설정
   paintToken: { sign: 0, stamp: 0 },
   deleted: [], // 보관함에서 지운 항목 (되돌리기용)
   previewVersion: 0,
@@ -59,6 +58,7 @@ const tabs = $$('[role="tab"]');
 
 function selectTab(name, focus = false) {
   state.tab = name;
+  syncHash(name);
   for (const t of tabs) {
     const on = t.dataset.tab === name;
     t.setAttribute('aria-selected', String(on));
@@ -86,14 +86,32 @@ function selectTab(name, focus = false) {
   updatePreview();
 }
 
+/** 주소 뒤에 #stamp 처럼 탭 이름을 붙여, 그 탭으로 바로 가는 링크와 새로고침이 되게 한다 */
+const tabFromHash = () => tabs.map((t) => t.dataset.tab).find((name) => `#${name}` === location.hash);
+function syncHash(name) {
+  if (!state.ready || tabFromHash() === name) return;
+  history.replaceState(null, '', name === 'draw' ? location.pathname + location.search : `#${name}`);
+}
+window.addEventListener('hashchange', () => {
+  const name = tabFromHash();
+  if (name && name !== state.tab) selectTab(name);
+});
+
+// 건너뛰기 링크가 주소의 탭 이름(#stamp)을 지우지 않게 초점만 옮긴다
+$('.skip').addEventListener('click', (e) => {
+  e.preventDefault();
+  $('#main').focus();
+});
+
 tabs.forEach((t, i) => {
   t.addEventListener('click', () => selectTab(t.dataset.tab));
   if (t.dataset.tab === 'sign' || t.dataset.tab === 'stamp') t.addEventListener('pointerdown', () => ensureFontCss(), { once: true });
   t.addEventListener('keydown', (e) => {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    if (!step) return;
+    const last = tabs.length - 1;
+    const next = { ArrowRight: i === last ? 0 : i + 1, ArrowLeft: i === 0 ? last : i - 1, Home: 0, End: last }[e.key];
+    if (next === undefined) return;
     e.preventDefault();
-    selectTab(tabs[(i + step + tabs.length) % tabs.length].dataset.tab, true);
+    selectTab(tabs[next].dataset.tab, true);
   });
 });
 
@@ -138,7 +156,7 @@ function onPadChange() {
   if (state.tab === 'draw') updatePreview();
   else updateDocButtons();
 }
-padCanvas.addEventListener('pointerdown', () => { $('#pad-hint').hidden = true; });
+padCanvas.addEventListener('pointerdown', () => { $('#pad-hint').hidden = pad.isDrawing || !pad.isEmpty; });
 $('#pad-undo').addEventListener('click', () => pad.undo());
 $('#pad-clear').addEventListener('click', () => pad.clear());
 
@@ -155,6 +173,7 @@ $$('input[name="draw-mode"]').forEach((r) =>
 // ───────────── 직접 서명: 사진에서 가져오기 ─────────────
 
 const photo = new PhotoSignature();
+let photoToken = 0;
 
 /** 사진 처리 결과로 저장할 항목을 다시 정한다 (파일을 고를 때와 슬라이더를 움직일 때 모두) */
 function refreshPhotoItem() {
@@ -174,14 +193,17 @@ function refreshPhotoItem() {
 $('#photo-file').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
+  const token = ++photoToken;
   setStatus('사진에서 서명을 찾는 중…');
   try {
-    photo.setImage(await loadImageFile(file));
+    const image = await loadImageFile(file);
+    if (token !== photoToken) return; // 그사이 다른 사진을 골랐다
+    photo.setImage(image);
     refreshPhotoItem();
     if (photo.isEmpty) setStatus('서명을 찾지 못했어요. 배경 제거를 약하게 하거나 더 밝은 곳에서 찍어 주세요.', { error: true });
     else setStatus('배경을 지웠어요. 미리보기를 확인하세요.');
   } catch (err) {
-    console.error(err);
+    if (!err.userMessage) console.error(err); // 안내할 말이 정해진 오류는 고장이 아니다
     setStatus(err.userMessage ?? '사진을 열지 못했어요. JPG나 PNG 파일인지 확인해 주세요.', { error: true });
   }
   e.target.value = '';
@@ -282,9 +304,8 @@ syncRadioTabindex(catBox);
 
 // ───────────── 옵션 ─────────────
 
-/** 카드를 그릴 때 쓰는 설정. ZIP 을 만드는 동안에는 시작할 때 값으로 고정해 결과가 섞이지 않게 한다 */
+/** 카드를 그릴 때 쓰는 지금 설정. ZIP 은 시작할 때 값을 떠 두었다가 render 에 넘긴다 */
 function opts(target) {
-  if (state.frozen[target]) return state.frozen[target];
   if (target === 'sign') {
     return { ink: state.ink.sign, slant: Number($('#sign-slant').value), weight: Number($('#sign-weight').value) };
   }
@@ -301,6 +322,10 @@ function opts(target) {
 
 // ───────────── 생성 ─────────────
 
+const emptyText = (target) => (target === 'sign'
+  ? `이름을 입력하면 서명 후보 ${SIGNATURE_STYLES.ko.length}가지가 나타나요.`
+  : `이름을 입력하면 도장 후보 ${STAMP_SHAPES.length}가지가 나타나요.`);
+
 async function generate(target, { focusResults = false } = {}) {
   const s = state[target];
   const token = ++s.token;
@@ -309,7 +334,7 @@ async function generate(target, { focusResults = false } = {}) {
   saveNames();
 
   if (!raw.trim()) {
-    setResults(target, [], target === 'sign' ? '이름을 입력하면 서명 후보 24가지가 나타나요.' : `이름을 입력하면 도장 후보 ${STAMP_SHAPES.length}가지가 나타나요.`);
+    setResults(target, [], emptyText(target));
     return;
   }
   const lang = resolveLang(langChoice(target), raw);
@@ -318,6 +343,7 @@ async function generate(target, { focusResults = false } = {}) {
   const v = validateName(raw, lang);
   if (!v.ok) {
     setResults(target, [], v.message, true);
+    announce(v.message);
     return;
   }
 
@@ -369,10 +395,7 @@ function signatureSpecs(name, lang) {
       font,
       label: style.label,
       sub: font.label,
-      render: (mult) => {
-        const o = opts('sign');
-        return renderSignature({ text: name, style, ink: o.ink, slantAdjust: o.slant, weight: o.weight, mult });
-      },
+      render: (mult, o = opts('sign')) => renderSignature({ text: name, style, ink: o.ink, slantAdjust: o.slant, weight: o.weight, mult }),
     };
   });
   const text = name + transformText(name, 'monogram') + transformText(name, 'first-initial');
@@ -397,7 +420,7 @@ function stampSpecs(name, lang) {
       font,
       label: shape.label,
       sub: shape.fontLabel ?? font.label, // 인장체·인감체처럼 글꼴 선택을 따르지 않는 모양은 자기 이름을 단다
-      render: (mult) => renderStamp({ lang, chars: list, baseChars, text: name, shape, font, dateLabel, mult, ...opts('stamp') }),
+      render: (mult, o = opts('stamp')) => renderStamp({ lang, chars: list, baseChars, text: name, shape, font, dateLabel, mult, ...o }),
     };
   });
   // 둘레글자 가운데 '인', 가운뎃점, 업무용 도장의 기본 문구까지 미리 받는다
@@ -623,7 +646,7 @@ function currentItem(tab = state.tab) {
 }
 
 const exportScale = (item) => item.exportScale?.(state.res) ?? state.res;
-const buildOutput = (item, bg = state.bg, res = state.res) => finalize(item.render(res), bg);
+const buildOutput = (item, bg = state.bg, res = state.res, options = undefined) => finalize(item.render(res, options), bg);
 
 let previewQueued = false;
 function updatePreview() {
@@ -661,8 +684,8 @@ function emptyMessage() {
   return '먼저 이름을 입력해 주세요.';
 }
 
-async function outputBlob(item, { bg = state.bg, res = state.res } = {}) {
-  const out = item && buildOutput(item, bg, res);
+async function outputBlob(item, { bg = state.bg, res = state.res, options } = {}) {
+  const out = item && buildOutput(item, bg, res, options);
   if (!out) throw new Error('empty');
   const blob = await toPngBlob(out);
   out.width = out.height = 0;
@@ -782,7 +805,7 @@ document.addEventListener('focusout', () => setTimeout(syncQuickbar, 0));
 $('#quick-download').addEventListener('click', () => download());
 $('#quick-more').addEventListener('click', () => {
   // 패널 맨 위가 아니라 미리보기와 다운로드 버튼이 함께 보이게 옮긴다 (가로 모드 포함)
-  $('#preview').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  $('#preview').scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
   $('#export-title').setAttribute('tabindex', '-1');
   $('#export-title').focus({ preventScroll: true });
 });
@@ -795,8 +818,8 @@ async function downloadZip(target) {
   // 만드는 도중 이름·분류를 바꿔도 섞이지 않도록 시작할 때의 목록과 설정을 고정한다
   const items = s.items.slice();
   const name = items[0].name;
-  const snapshot = { bg: state.bg, res: state.res };
-  state.frozen[target] = { ...opts(target) }; // 만드는 도중 색·기울기·효과를 바꿔도 이 ZIP 에는 반영하지 않는다
+  // 만드는 도중 색·기울기·효과를 바꿔도 이 ZIP 에는 반영하지 않는다 (화면의 카드와 미리보기는 바로 바뀐다)
+  const snapshot = { bg: state.bg, res: state.res, options: opts(target) };
   const button = $(`#${target}-zip`);
   state.zipBusy[target] = true;
   button.disabled = true;
@@ -818,7 +841,6 @@ async function downloadZip(target) {
     setStatus('ZIP 파일을 만들지 못했어요.', { error: true });
   } finally {
     state.zipBusy[target] = false;
-    state.frozen[target] = null;
     button.disabled = !s.items.length;
   }
 }
@@ -880,9 +902,9 @@ async function renderLibrary() {
     });
     el.querySelector('[data-act="del"]').addEventListener('click', async () => {
       await library.removeItem(it.id);
-      state.deleted.push(it);
       await renderLibrary();
       $('#library-title').focus(); // 지운 버튼이 사라지므로 초점을 보관함 제목으로
+      state.deleted.push(it);
       // 연달아 지워도 모두 되돌릴 수 있게 지운 항목을 쌓아 둔다
       const n = state.deleted.length;
       setStatus(n > 1 ? `보관함에서 ${n}개를 삭제했어요.` : '보관함에서 삭제했어요.', {
@@ -928,22 +950,25 @@ $('#save-library').addEventListener('click', async () => {
 
 $('#library-clear').addEventListener('click', async () => {
   if (!window.confirm('보관함의 서명·도장과 입력한 이름을 모두 지울까요? 되돌릴 수 없어요.')) return;
+  // 이름은 보관함(IndexedDB)을 못 쓰는 브라우저에서도 지워져야 하므로 먼저, 따로 지운다
+  try {
+    localStorage.removeItem(NAMES_KEY);
+  } catch { /* 저장소를 못 쓰면 남은 이름도 없다 */ }
+  // 화면에 남은 이름과 후보도 지워야 다른 동작에서 이름이 다시 저장되지 않는다
+  for (const target of ['sign', 'stamp']) {
+    nameInput(target).value = '';
+    updateCount(target);
+    state[target].token++;
+    clearTimeout(debounceTimers[target]);
+    setResults(target, [], emptyText(target));
+  }
   try {
     await library.clearItems();
-    state.deleted = [];
-    localStorage.removeItem(NAMES_KEY);
-    // 화면에 남은 이름과 후보도 지워야 다른 동작에서 이름이 다시 저장되지 않는다
-    for (const target of ['sign', 'stamp']) {
-      nameInput(target).value = '';
-      updateCount(target);
-      state[target].token++;
-      setResults(target, [], target === 'sign' ? '이름을 입력하면 서명 후보 24가지가 나타나요.' : `이름을 입력하면 도장 후보 ${STAMP_SHAPES.length}가지가 나타나요.`);
-    }
     await renderLibrary();
     setStatus('보관함과 이름을 모두 지웠어요.');
   } catch (err) {
     console.error(err);
-    setStatus('지우지 못했어요.', { error: true });
+    setStatus('입력한 이름은 지웠지만 보관함은 지우지 못했어요.', { error: true });
   }
 });
 
@@ -961,14 +986,18 @@ async function blobToCanvas(blob) {
 
 const composer = new DocComposer($('#doc-stage'), { onChange: updateDocButtons });
 
+const isPdf = (file) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+
 $('#doc-file').addEventListener('change', async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
+  const before = composer.overlays.length;
   try {
-    await composer.setDocument(file);
-    setStatus('문서를 불러왔어요. 넣을 항목을 고르세요.');
+    if (isPdf(file)) throw Object.assign(new Error('PDF'), { userMessage: 'PDF는 바로 열 수 없어요. 화면 캡처나 이미지(JPG·PNG)로 저장해서 올려 주세요.' });
+    if (!(await composer.setDocument(file))) return; // 그사이 다른 문서를 골랐다
+    setStatus(before ? `새 문서로 바꿨어요. 이전 문서에 올린 ${before}개는 뺐어요.` : '문서를 불러왔어요. 넣을 항목을 고르세요.');
   } catch (err) {
-    console.error(err);
+    if (!err.userMessage) console.error(err); // 안내할 말이 정해진 오류는 고장이 아니다
     setStatus(err.userMessage ?? '문서 이미지를 열지 못했어요.', { error: true });
   }
   e.target.value = '';
@@ -1036,12 +1065,14 @@ function setStatus(text, { error = false, sticky = false, action = null } = {}) 
   el.classList.add('show');
   const btn = $('#status-action');
   btn.hidden = !action;
+  if (!action) state.deleted = []; // 되돌리기 버튼이 사라지면 그때 지운 것도 놓아 준다 (나중에 엉뚱하게 되살아나지 않게)
   btn.onclick = null;
   el.classList.toggle('has-action', Boolean(action));
   if (action) {
     btn.textContent = action.label;
     btn.onclick = () => {
       el.classList.remove('show');
+      btn.hidden = true;
       action.run();
     };
   }
@@ -1058,6 +1089,8 @@ function hideStatus() {
     return;
   }
   el.classList.remove('show');
+  $('#status-action').hidden = true; // 보이지 않는 버튼에 초점이 가지 않게
+  state.deleted = [];
 }
 
 /** 화면에는 띄우지 않고 스크린리더에만 알린다 */
@@ -1087,8 +1120,15 @@ function hasSavedNames() {
 }
 function saveNames() {
   try {
-    localStorage.setItem(NAMES_KEY, JSON.stringify({ sign: nameInput('sign').value, stamp: nameInput('stamp').value }));
-    $('#library-clear').hidden = false;
+    const names = { sign: nameInput('sign').value, stamp: nameInput('stamp').value };
+    if (names.sign || names.stamp) {
+      localStorage.setItem(NAMES_KEY, JSON.stringify(names));
+      $('#library-clear').hidden = false;
+    } else {
+      // 이름이 없으면 남길 것도 없다. '모두 지우기'는 보관함에 항목이 있을 때만 남긴다
+      localStorage.removeItem(NAMES_KEY);
+      $('#library-clear').hidden = !document.querySelector('#library-grid .lib-item');
+    }
   } catch { /* 저장 못 해도 동작에는 지장 없다 */ }
 }
 /** 이름만 채워 두고, 실제 생성(글꼴 다운로드)은 그 탭을 열 때 한다 */
@@ -1104,6 +1144,15 @@ function restoreNames() {
       }
     }
   } catch { /* 무시 */ }
+}
+
+// 파일을 선택 칸 밖에 떨어뜨리면 브라우저가 그 파일을 열어 버려, 그리던 서명과 문서가 사라진다
+for (const type of ['dragover', 'drop']) {
+  window.addEventListener(type, (e) => {
+    if (!e.dataTransfer?.types.includes('Files') || e.target.closest?.('input[type="file"]')) return;
+    e.preventDefault();
+    if (type === 'dragover') e.dataTransfer.dropEffect = 'none';
+  });
 }
 
 // 예전 판에서 등록한 서비스 워커와 그 캐시를 지운다. 이 서비스는 웹페이지로만 동작한다.
@@ -1124,5 +1173,5 @@ state.ready = true;
 onPadChange();
 syncStampOptions('ko');
 restoreNames();
-selectTab('draw');
+selectTab(tabFromHash() ?? 'draw');
 renderLibrary();

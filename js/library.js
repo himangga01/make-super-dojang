@@ -33,17 +33,27 @@ function tx(mode, fn) {
   );
 }
 
+// Safari 는 사생활 보호 창에서 IndexedDB 에 Blob 을 저장하지 못한다. 그래서 바이트로 저장하고, 읽을 때 Blob 으로 되돌린다.
+// (예전에 Blob 으로 저장한 항목도 그대로 읽힌다)
+async function toRecord({ blob, ...rest }) {
+  return { ...rest, bytes: await blob.arrayBuffer(), type: blob.type };
+}
+function fromRecord({ bytes, type, ...rest }) {
+  return bytes ? { ...rest, blob: new Blob([bytes], { type }) } : rest;
+}
+
 /** @returns {Promise<Array<{id:string, kind:string, name:string, label:string, blob:Blob, createdAt:number}>>} 최신순 */
 export async function listItems() {
   const items = await tx('readonly', (s) => s.getAll());
-  return items.sort((a, b) => b.createdAt - a.createdAt);
+  return items.map(fromRecord).sort((a, b) => b.createdAt - a.createdAt);
 }
 
 export const LIBRARY_LIMIT = MAX_ITEMS;
 
 export async function addItem({ kind, name, label, blob }) {
   const item = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, kind, name, label, blob, createdAt: Date.now() };
-  await tx('readwrite', (s) => s.put(item));
+  const record = await toRecord(item);
+  await tx('readwrite', (s) => s.put(record));
   // 오래된 항목부터 정리해 너무 커지지 않게 한다
   const all = await listItems();
   const removed = all.slice(MAX_ITEMS);
@@ -56,8 +66,9 @@ export function removeItem(id) {
 }
 
 /** 삭제를 되돌릴 때: 지운 항목을 그대로 다시 넣는다 */
-export function restoreItem(item) {
-  return tx('readwrite', (s) => s.put(item));
+export async function restoreItem(item) {
+  const record = await toRecord(item);
+  return tx('readwrite', (s) => s.put(record));
 }
 
 export function clearItems() {
